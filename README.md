@@ -1,65 +1,60 @@
 # 🎹 PianoKaraoke
 
-> AI agent tạo sheet piano thật từ audio — upload MP3 hoặc paste link YouTube/Spotify, nhận jianpu + hợp âm + lời.
+> AI agent tạo sheet piano từ audio thật — upload MP3 hoặc paste link TikTok/Spotify, nhận sheet nhạc với nốt, hợp âm và lời.
 
 ## 🎯 Vấn đề giải quyết
 
-Nhiều người yêu âm nhạc và muốn chơi đàn piano theo bài hát yêu thích, nhưng:
-- Sheet nhạc truyền thống quá phức tạp với người mới
-- Sheet đơn giản rất khó tìm, đặc biệt với nhạc Việt
-- AI tạo sheet từ tên bài thường **sai nốt** vì model không nhớ chính xác giai điệu
+Bạn đang scroll TikTok, nghe một giai điệu hay và muốn tự chơi trên đàn piano — nhưng tìm sheet ở đâu? Các trang sheet nhạc truyền thống không có bài mới, và bài viral trên mạng xã hội thì càng hiếm hơn.
 
-**PianoKaraoke v2** giải quyết tận gốc: dùng **Basic Pitch (Spotify)** để "nghe" audio và đọc ra nốt thật — AI chỉ format, không phát minh.
+**PianoKaraoke** giải quyết đúng vấn đề này: upload bất kỳ audio nào → AI tạo sheet piano ngay lập tức, kể cả bài vừa ra hôm nay.
 
 ## 🚀 Tính năng
 
-- **Upload MP3** hoặc **paste link YouTube / Spotify**
-- **Basic Pitch** transcribe audio → nốt nhạc thật
-- **Gemma** format nốt thật thành **jianpu (簡譜) + hợp âm** + ghép lời
-- **3 chế độ xem:** Piano Sheet (abcjs) / Jianpu số / Karaoke lời
-- **Play** sheet trực tiếp trên web (phím Space)
-- Chọn tông và level người chơi
+- **Upload MP3** hoặc **paste link TikTok / Spotify**
+- **Demucs (Meta)** tách vocal ra khỏi nhạc nền
+- **Basic Pitch (Spotify)** transcribe nốt thật từ vocal
+- **librosa** detect tông (key) và tempo chính xác từ audio
+- **VNG Gemma** format thành sheet với hợp âm + lời khớp từng nốt
+- **Piano Sheet** visual (abcjs) và **Jianpu** số — 2 chế độ xem
+- Play sheet trực tiếp trên web
 
 ## 🛠️ Công nghệ
 
 | Layer | Công nghệ |
 |-------|-----------|
 | Backend | Python, FastAPI, uvicorn |
-| Audio download | **yt-dlp** (YouTube), Spotify oEmbed + yt-dlp search |
-| Audio transcription | **Basic Pitch** (Spotify open source, giấy phép Apache 2.0) |
-| Lyrics | lyrics.ovh API (free) → Genius API (fallback) |
+| Vocal separation | **Demucs** (Meta, MIT license) |
+| Audio transcription | **Basic Pitch** (Spotify, Apache 2.0) |
+| Audio analysis | **librosa** — tempo + key detection |
+| Audio download | **yt-dlp** — TikTok, Spotify via search |
+| Lyrics | lrclib.net → lyrics.ovh → Genius |
 | AI formatting | **GreenNode MaaS — google/gemma-4-31b-it** |
-| Sheet rendering | **abcjs** (ABC notation → visual sheet + playback) |
+| Sheet rendering | **abcjs** — ABC notation → visual sheet |
 | Deploy | Docker → GreenNode AgentBase |
 
 ## ⚠️ Khai báo theo rulebook
 
 Dự án sử dụng các thư viện/model ngoài GreenNode MaaS:
+- **Demucs** (Meta Research, MIT) — vocal separation
 - **Basic Pitch** (Spotify Research, Apache 2.0) — audio transcription
-- **yt-dlp** (Unlicense) — YouTube audio download
-- **lyricsgenius** (MIT) — Genius API client
+- **librosa** (ISC) — audio analysis
+- **yt-dlp** (Unlicense) — audio download
 - Chi phí API MaaS do team tự chịu
 
 ## ⚙️ Cài đặt local
 
 ```bash
-# Cài system deps (cần ffmpeg)
+# Cần ffmpeg
 # macOS: brew install ffmpeg
 # Ubuntu: sudo apt install ffmpeg
 
-# Clone repo
-git clone https://github.com/angientp/PianoKaraoke.git
-cd PianoKaraoke
+git clone https://github.com/angientp/piano-karaoke.git
+cd piano-karaoke
 
-# Tạo file .env
 cp .env.example .env
 # Điền GREENNODE_API_KEY vào .env
-# Tùy chọn: điền GENIUS_API_KEY (free tại genius.com/api-clients)
 
-# Cài Python deps
-pip install -r requirements.txt
-
-# Chạy
+pip install -r requirements-lite.txt
 uvicorn main:app --reload
 # Mở http://localhost:8000
 ```
@@ -67,12 +62,11 @@ uvicorn main:app --reload
 ## 🐳 Deploy với Docker
 
 ```bash
-docker build -t pianokaraoke .
-docker run -p 8000:8000 --env-file .env pianokaraoke
+docker build --platform linux/amd64 -t pianokaraoke .
+docker run -p 8080:8080 --env-file .env pianokaraoke
 ```
 
 ## 📋 Team
 
-- **Team:** Rubycordial (Nhóm 5)
 - **Track:** Agentic Assistant
 - **Cuộc thi:** VNG Claw-a-thon 2026

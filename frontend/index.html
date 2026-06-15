@@ -148,7 +148,7 @@
 
     <div class="input-tabs">
       <button class="tab-btn active" onclick="switchTab('upload')">📁 Upload MP3</button>
-      <button class="tab-btn" onclick="switchTab('youtube')">▶️ YouTube</button>
+      <button class="tab-btn" onclick="switchTab('tiktok')">🎵 TikTok</button>
       <button class="tab-btn" onclick="switchTab('spotify')">🎧 Spotify</button>
     </div>
 
@@ -164,13 +164,16 @@
       </div>
     </div>
 
-    <!-- YouTube -->
-    <div id="panel-youtube" class="input-panel">
+    <!-- TikTok -->
+    <div id="panel-tiktok" class="input-panel">
       <div class="url-wrap">
-        <span class="url-icon">▶️</span>
-        <input type="text" id="yt-url" placeholder="https://youtube.com/watch?v=...">
+        <span class="url-icon">🎵</span>
+        <input type="text" id="tt-url" placeholder="https://www.tiktok.com/@user/video/...">
       </div>
-      <div class="url-hint"><span>youtube.com/watch?v=...</span><span>youtu.be/...</span></div>
+      <div class="url-hint"><span>tiktok.com/@user/video/...</span><span>vm.tiktok.com/...</span></div>
+      <p style="font-size:0.78rem;color:var(--text2);margin-top:10px;line-height:1.5">
+        ℹ️ Paste link TikTok — AI sẽ tách vocal và tạo sheet từ giai điệu thật.
+      </p>
     </div>
 
     <!-- Spotify -->
@@ -285,7 +288,7 @@ const SOUNDFONT_URL = "https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM
 // ── Tab / Mode ─────────────────────────────────────────────────────────────
 function switchTab(t) {
   activeTab = t;
-  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['upload','youtube','spotify'][i]===t));
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['upload','tiktok','spotify'][i]===t));
   document.querySelectorAll('.input-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('panel-'+t).classList.add('active');
 }
@@ -335,7 +338,7 @@ async function generate() {
   hideErr();
 
   let url = '';
-  if (activeTab==='youtube') url = document.getElementById('yt-url').value.trim();
+  if (activeTab==='tiktok') url = document.getElementById('tt-url').value.trim();
   if (activeTab==='spotify') url = document.getElementById('sp-url').value.trim();
   if (activeTab!=='upload' && !url) { showErr('Vui lòng nhập URL'); return; }
   if (activeTab==='upload' && !selectedFile) { showErr('Vui lòng chọn file MP3'); return; }
@@ -349,7 +352,8 @@ async function generate() {
   document.getElementById('jianpu-render').style.display = 'none';
 
   if (activeTab==='upload') document.getElementById('s0t').textContent = 'Đang upload file...';
-  else document.getElementById('s0t').textContent = `Đang tải audio từ ${activeTab==='spotify'?'Spotify':'YouTube'}...`;
+  else if (activeTab==='tiktok') document.getElementById('s0t').textContent = 'Đang tải audio từ TikTok...';
+  else document.getElementById('s0t').textContent = 'Đang tải audio từ Spotify...';
 
   // Animate progress steps
   let si = 0;

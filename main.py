@@ -229,9 +229,11 @@ async def download_via_invidious(url: str, output_dir: str) -> tuple[str, str, s
 
 
 def detect_url_type(url: str) -> str:
-    """Trả về 'youtube', 'spotify', hoặc 'unknown'"""
+    """Trả về 'youtube', 'tiktok', 'spotify', hoặc 'unknown'"""
     if "youtube.com" in url or "youtu.be" in url:
         return "youtube"
+    if "tiktok.com" in url or "vm.tiktok.com" in url:
+        return "tiktok"
     if "spotify.com" in url:
         return "spotify"
     return "unknown"
@@ -660,17 +662,36 @@ async def transcribe_endpoint(
 
                 if url_type == "spotify":
                     audio_path, title, artist = download_spotify(url, tmpdir)
+                elif url_type == "tiktok":
+                    # TikTok: yt-dlp hỗ trợ native, ít bị bot detection hơn YouTube
+                    try:
+                        audio_path, title, artist = download_youtube(url, tmpdir)
+                        logger.info(f"TikTok download success: {title}")
+                    except Exception as e:
+                        logger.warning(f"TikTok download failed → title-only: {e}")
+                        title = "TikTok audio"
+                        artist = ""
+                        lyrics = await get_lyrics(title, artist)
+                        result = format_with_ai_title_only(title, artist, lyrics, key, level)
+                        return {
+                            "success": True,
+                            "title": title,
+                            "artist": artist,
+                            "note_count": 0,
+                            "has_lyrics": bool(lyrics),
+                            "abc": result["abc"],
+                            "sheet": result["jianpu"],
+                            "warning": "⚠️ Không tải được TikTok audio — sheet tạo từ AI.",
+                        }
                 else:
+                    # YouTube + fallback chain
                     try:
                         audio_path, title, artist = download_youtube(url, tmpdir)
                     except BotDetectionError as e:
-                        # ── FALLBACK 1: Invidious — vẫn tải được audio thật ──
                         logger.warning(f"YouTube bot detection → trying Invidious: {e}")
                         try:
                             audio_path, title, artist = await download_via_invidious(url, tmpdir)
-                            logger.info(f"Invidious fallback succeeded: {title}")
                         except RuntimeError as inv_err:
-                            # ── FALLBACK 2: Gemma-only từ tên bài ──
                             logger.warning(f"Invidious also failed → title-only: {inv_err}")
                             title, artist = await get_youtube_title_oembed(url)
                             if not title:
@@ -685,7 +706,7 @@ async def transcribe_endpoint(
                                 "has_lyrics": bool(lyrics),
                                 "abc": result["abc"],
                                 "sheet": result["jianpu"],
-                                "warning": "⚠️ YouTube bị block hoàn toàn — sheet tạo từ tên bài bằng AI, không có audio thật.",
+                                "warning": "⚠️ YouTube bị block — sheet tạo từ tên bài bằng AI.",
                             }
 
             # ── Step 2: Basic Pitch transcription ────────────

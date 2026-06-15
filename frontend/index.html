@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PianoKaraoke 🎹</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.2.2/abcjs-basic-min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f1a;
+    --surface: #1a1a2e;
+    --surface2: #16213e;
+    --accent: #e94560;
+    --accent2: #0f3460;
+    --text: #eaeaea;
+    --text2: #a0a0c0;
+    --border: #2a2a4a;
+    --success: #4ecca3;
+  }
+
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  header {
+    background: linear-gradient(135deg, var(--surface2), var(--accent2));
+    padding: 20px 32px;
+    display: flex; align-items: center; gap: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo { font-size: 2rem; }
+  header h1 { font-size: 1.5rem; font-weight: 700; }
+  header p { font-size: 0.85rem; color: var(--text2); margin-top: 2px; }
+  .badge { margin-left: auto; background: var(--accent); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 32px 24px; display: grid; grid-template-columns: 380px 1fr; gap: 24px; }
+  @media (max-width: 768px) { .container { grid-template-columns: 1fr; } }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+  .card h2 { font-size: 0.9rem; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 20px; }
+
+  .input-tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; margin-bottom: 20px; }
+  .tab-btn { flex: 1; padding: 8px; border: none; border-radius: 7px; background: transparent; color: var(--text2); cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+  .tab-btn.active { background: var(--accent); color: white; font-weight: 600; }
+
+  .input-panel { display: none; }
+  .input-panel.active { display: block; }
+
+  .dropzone { border: 2px dashed var(--border); border-radius: 12px; padding: 32px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; }
+  .dropzone:hover, .dropzone.drag-over { border-color: var(--accent); background: rgba(233,69,96,0.05); }
+  .dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .dropzone .icon { font-size: 2.5rem; margin-bottom: 8px; }
+  .dropzone p { color: var(--text2); font-size: 0.875rem; }
+  .file-chosen { margin-top: 8px; color: var(--success); font-weight: 600; font-size: 0.85rem; display: none; }
+
+  .url-wrap { position: relative; margin-bottom: 10px; }
+  .url-wrap input { width: 100%; padding: 12px 12px 12px 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 0.875rem; }
+  .url-wrap input:focus { outline: none; border-color: var(--accent); }
+  .url-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 1.1rem; }
+  .url-hint { font-size: 0.78rem; color: var(--text2); display: flex; gap: 6px; flex-wrap: wrap; }
+  .url-hint span { background: var(--accent2); padding: 2px 7px; border-radius: 4px; }
+
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .form-group label { display: block; font-size: 0.78rem; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  select { width: 100%; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 0.875rem; cursor: pointer; }
+  select:focus { outline: none; border-color: var(--accent); }
+
+  .btn-gen { width: 100%; margin-top: 20px; padding: 14px; background: linear-gradient(135deg, var(--accent), #c0392b); border: none; border-radius: 12px; color: white; font-size: 1rem; font-weight: 700; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .btn-gen:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(233,69,96,0.4); }
+  .btn-gen:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .error-msg { display: none; background: rgba(233,69,96,0.15); border: 1px solid var(--accent); border-radius: 10px; padding: 12px; font-size: 0.85rem; color: var(--accent); margin-top: 12px; }
+  .error-msg.show { display: block; }
+
+  .progress { display: none; margin-top: 16px; }
+  .progress.show { display: block; }
+  .step { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; font-size: 0.85rem; color: var(--text2); transition: all 0.3s; }
+  .step.active { background: rgba(233,69,96,0.1); color: var(--text); border-left: 3px solid var(--accent); }
+  .step.done { color: var(--success); }
+  .step-icon { width: 20px; text-align: center; }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(233,69,96,0.3); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .output-panel { display: flex; flex-direction: column; gap: 16px; }
+
+  .player-bar { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; display: none; align-items: center; gap: 16px; }
+  .player-bar.show { display: flex; }
+  .song-info { flex: 1; min-width: 0; }
+  .song-title { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .song-artist { font-size: 0.78rem; color: var(--text2); }
+  .player-controls { display: flex; align-items: center; gap: 12px; }
+  .play-btn { width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--accent); color: white; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+  .play-btn:hover { transform: scale(1.05); }
+  .tempo-wrap { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text2); }
+  input[type=range] { width: 70px; accent-color: var(--accent); }
+
+  .stats-bar { display: none; gap: 10px; flex-wrap: wrap; }
+  .stats-bar.show { display: flex; }
+  .stat { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; font-size: 0.82rem; }
+  .stat span { color: var(--success); font-weight: 700; }
+
+  .mode-tabs { display: flex; gap: 8px; background: var(--bg); padding: 4px; border-radius: 10px; }
+  .mode-btn { flex: 1; padding: 10px; border: none; border-radius: 7px; background: transparent; color: var(--text2); cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: all 0.2s; }
+  .mode-btn.active { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+  .sheet-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; min-height: 300px; }
+
+  #abc-render { background: white; border-radius: 8px; padding: 16px; display: none; }
+  #abc-render svg { max-width: 100%; }
+  #abc-render svg path { fill: #111 !important; stroke: #111 !important; }
+  #abc-render svg text { fill: #111 !important; }
+  #abc-render svg line, #abc-render svg polyline { stroke: #111 !important; }
+  #abc-render svg ellipse { fill: #111 !important; stroke: #111 !important; }
+
+  #jianpu-render { display: none; font-family: 'Courier New', monospace; font-size: 0.85rem; line-height: 1.8; }
+  #jianpu-render h2, #jianpu-render h3 { color: var(--accent); margin: 16px 0 8px; font-size: 1rem; }
+  #jianpu-render strong { color: var(--success); }
+  #jianpu-render table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  #jianpu-render td, #jianpu-render th { border: 1px solid var(--border); padding: 6px 10px; font-size: 0.82rem; }
+  #jianpu-render th { background: var(--accent2); color: white; }
+
+  #karaoke-render { display: none; }
+  .lyrics-display { font-size: 1.2rem; line-height: 2.2; text-align: center; padding: 16px; }
+  .lyric-line { margin: 6px 0; color: var(--text2); transition: all 0.3s; }
+  .lyric-line.active { color: var(--accent); font-size: 1.5rem; font-weight: 700; }
+
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 280px; color: var(--text2); text-align: center; gap: 12px; }
+  .empty-state .big { font-size: 4rem; opacity: 0.3; }
+  .empty-state p { max-width: 280px; font-size: 0.875rem; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🎹</div>
+  <div>
+    <h1>PianoKaraoke</h1>
+    <p>Upload bài nhạc → AI tạo sheet piano thật (Basic Pitch + Gemma)</p>
+  </div>
+  <div class="badge">VNG Claw-a-thon 2026</div>
+</header>
+
+<div class="container">
+
+  <!-- Left: Input -->
+  <div class="card">
+    <h2>🎵 Chọn bài nhạc</h2>
+
+    <div class="input-tabs">
+      <button class="tab-btn active" onclick="switchTab('upload')">📁 Upload MP3</button>
+      <button class="tab-btn" onclick="switchTab('youtube')">▶️ YouTube</button>
+      <button class="tab-btn" onclick="switchTab('spotify')">🎧 Spotify</button>
+    </div>
+
+    <!-- Upload -->
+    <div id="panel-upload" class="input-panel active">
+      <div class="dropzone" id="dropzone"
+           ondragover="ev(event,'over')" ondragleave="ev(event,'leave')" ondrop="ev(event,'drop')">
+        <input type="file" id="file-input" accept=".mp3,.wav,.m4a,.ogg,.flac" onchange="pickFile(event)">
+        <div class="icon">🎵</div>
+        <p>Kéo thả file MP3 vào đây<br>hoặc click để chọn file</p>
+        <p style="margin-top:6px;font-size:0.75rem">MP3, WAV, M4A, FLAC</p>
+        <div class="file-chosen" id="file-chosen"></div>
+      </div>
+    </div>
+
+    <!-- YouTube -->
+    <div id="panel-youtube" class="input-panel">
+      <div class="url-wrap">
+        <span class="url-icon">▶️</span>
+        <input type="text" id="yt-url" placeholder="https://youtube.com/watch?v=...">
+      </div>
+      <div class="url-hint"><span>youtube.com/watch?v=...</span><span>youtu.be/...</span></div>
+    </div>
+
+    <!-- Spotify -->
+    <div id="panel-spotify" class="input-panel">
+      <div class="url-wrap">
+        <span class="url-icon">🎧</span>
+        <input type="text" id="sp-url" placeholder="https://open.spotify.com/track/...">
+      </div>
+      <div class="url-hint"><span>open.spotify.com/track/...</span></div>
+      <p style="font-size:0.78rem;color:var(--text2);margin-top:10px;line-height:1.5">
+        ℹ️ App sẽ tìm bài trên YouTube để download. Có thể không khớp 100% phiên bản gốc.
+      </p>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tông (Key)</label>
+        <select id="key-sel">
+          <option value="auto">Tự động</option>
+          <option value="C">C (Đô)</option>
+          <option value="G">G (Sol)</option>
+          <option value="D">D (Rê)</option>
+          <option value="F">F (Fa)</option>
+          <option value="Am">Am (La thứ)</option>
+          <option value="Em">Em (Mi thứ)</option>
+          <option value="Dm">Dm (Rê thứ)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Level</label>
+        <select id="level-sel">
+          <option value="beginner">🌱 Mới học</option>
+          <option value="intermediate">🎯 Trung cấp</option>
+          <option value="advanced">⭐ Nâng cao</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-gen" id="btn-gen" onclick="generate()">
+      <span>🎹</span> Tạo Sheet Piano
+    </button>
+
+    <div class="error-msg" id="err"></div>
+
+    <div class="progress" id="prog">
+      <div class="step" id="s0"><span class="step-icon">🎵</span> <span id="s0t">Chuẩn bị audio...</span></div>
+      <div class="step" id="s1"><span class="step-icon">🔍</span> Basic Pitch đang phân tích nốt nhạc...</div>
+      <div class="step" id="s2"><span class="step-icon">📝</span> Tìm lời bài hát...</div>
+      <div class="step" id="s3"><span class="step-icon">🤖</span> Gemma đang format sheet...</div>
+    </div>
+  </div>
+
+  <!-- Right: Output -->
+  <div class="output-panel">
+
+    <div class="player-bar" id="player-bar">
+      <div class="song-info">
+        <div class="song-title" id="p-title">—</div>
+        <div class="song-artist" id="p-artist"></div>
+      </div>
+      <div class="player-controls">
+        <div class="tempo-wrap">
+          🐢 <input type="range" id="tempo" min="50" max="200" value="100"
+               oninput="document.getElementById('tempo-lbl').textContent=this.value+'%'">
+          🐇 <span id="tempo-lbl">100%</span>
+        </div>
+        <button class="play-btn" id="play-btn" onclick="togglePlay()" title="Phím tắt: Space">▶</button>
+      </div>
+    </div>
+
+    <div class="stats-bar" id="stats">
+      <div class="stat">Nốt nhạc: <span id="st-notes">—</span></div>
+      <div class="stat">Lyrics: <span id="st-lyrics">—</span></div>
+    </div>
+
+    <div id="warning-banner" style="display:none;background:#7c3f00;color:#ffd280;padding:10px 16px;border-radius:8px;margin:8px 0;font-size:0.85rem;border:1px solid #c76b00;"></div>
+
+    <div class="card" style="padding:8px 12px">
+      <div class="mode-tabs">
+        <button class="mode-btn active" id="mb-sheet" onclick="switchMode('sheet')">🎼 Piano Sheet</button>
+        <button class="mode-btn" id="mb-jianpu" onclick="switchMode('jianpu')">🔢 簡譜 Jianpu</button>
+      </div>
+    </div>
+
+    <div class="sheet-box">
+      <div class="empty-state" id="empty">
+        <div class="big">🎹</div>
+        <p>Upload file MP3 hoặc dán link YouTube/Spotify để bắt đầu tạo sheet piano</p>
+        <p style="font-size:0.75rem;opacity:0.6">Basic Pitch phân tích nốt nhạc thật từ audio</p>
+      </div>
+      <div id="abc-render"></div>
+      <div id="jianpu-render"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let selectedFile = null;
+let activeTab = 'upload';
+let activeMode = 'sheet';
+let result = null;
+let isPlaying = false;
+let abcSynthObj = null;
+let abcVisualObj = null;
+let activeOscillators = [];   // track để stop được
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+let audioCtx = null;
+const SOUNDFONT_URL = "https://paulrosen.github.io/midi-js-soundfonts/FluidR3_GM/";
+
+// ── Tab / Mode ─────────────────────────────────────────────────────────────
+function switchTab(t) {
+  activeTab = t;
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['upload','youtube','spotify'][i]===t));
+  document.querySelectorAll('.input-panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+t).classList.add('active');
+}
+
+function switchMode(m) {
+  activeMode = m;
+  ['sheet','jianpu'].forEach(x => {
+    const btn = document.getElementById('mb-'+x);
+    if (btn) btn.classList.toggle('active', x===m);
+  });
+  document.getElementById('abc-render').style.display   = m==='sheet'   ? 'block' : 'none';
+  document.getElementById('jianpu-render').style.display = m==='jianpu' ? 'block' : 'none';
+}
+
+// ── Drag & drop ────────────────────────────────────────────────────────────
+function ev(e, type) {
+  e.preventDefault();
+  if (type==='over') document.getElementById('dropzone').classList.add('drag-over');
+  else if (type==='leave') document.getElementById('dropzone').classList.remove('drag-over');
+  else if (type==='drop') { document.getElementById('dropzone').classList.remove('drag-over'); setFile(e.dataTransfer.files[0]); }
+}
+function pickFile(e) { setFile(e.target.files[0]); }
+function setFile(f) {
+  if (!f) return;
+  selectedFile = f;
+  const el = document.getElementById('file-chosen');
+  el.textContent = `✅ ${f.name} (${(f.size/1024/1024).toFixed(1)} MB)`;
+  el.style.display = 'block';
+}
+
+// ── Progress ───────────────────────────────────────────────────────────────
+const STEP_ICONS = ['🎵','🔍','📝','🤖'];
+function setStep(i, status) {
+  const el = document.getElementById('s'+i);
+  el.classList.remove('active','done');
+  const icon = el.querySelector('.step-icon');
+  if (status==='active') { el.classList.add('active'); icon.innerHTML='<span class="spinner"></span>'; }
+  else if (status==='done') { el.classList.add('done'); icon.textContent='✅'; }
+  else icon.textContent = STEP_ICONS[i];
+}
+
+function showErr(msg) { const e=document.getElementById('err'); e.textContent='❌ '+msg; e.classList.add('show'); }
+function hideErr()    { document.getElementById('err').classList.remove('show'); }
+
+// ── Generate ───────────────────────────────────────────────────────────────
+async function generate() {
+  hideErr();
+
+  let url = '';
+  if (activeTab==='youtube') url = document.getElementById('yt-url').value.trim();
+  if (activeTab==='spotify') url = document.getElementById('sp-url').value.trim();
+  if (activeTab!=='upload' && !url) { showErr('Vui lòng nhập URL'); return; }
+  if (activeTab==='upload' && !selectedFile) { showErr('Vui lòng chọn file MP3'); return; }
+
+  const btn = document.getElementById('btn-gen');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Đang xử lý...';
+  document.getElementById('prog').classList.add('show');
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('abc-render').style.display = 'none';
+  document.getElementById('jianpu-render').style.display = 'none';
+
+  if (activeTab==='upload') document.getElementById('s0t').textContent = 'Đang upload file...';
+  else document.getElementById('s0t').textContent = `Đang tải audio từ ${activeTab==='spotify'?'Spotify':'YouTube'}...`;
+
+  // Animate progress steps
+  let si = 0;
+  const timer = setInterval(() => {
+    if (si > 0) setStep(si-1, 'done');
+    if (si < 4) { setStep(si, 'active'); si++; }
+  }, 10000); // 10s per step estimate
+
+  try {
+    const fd = new FormData();
+    if (activeTab==='upload') fd.append('file', selectedFile);
+    else fd.append('url', url);
+    fd.append('key',   document.getElementById('key-sel').value);
+    fd.append('level', document.getElementById('level-sel').value);
+
+    const resp = await fetch('/transcribe', { method: 'POST', body: fd });
+    clearInterval(timer);
+    [0,1,2,3].forEach(i => setStep(i, 'done'));
+
+    const data = await resp.json();
+    if (!data.success) throw new Error(data.error || 'Server error');
+    result = data;
+    renderResult(data);
+
+  } catch(err) {
+    clearInterval(timer);
+    console.error(err);
+    showErr(err.message || 'Có lỗi, thử lại nha');
+    document.getElementById('empty').style.display = 'flex';
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>🎹</span> Tạo Sheet Piano';
+  }
+}
+
+// ── Render ────────────────────────────────────────────────────────────────
+function renderResult(data) {
+  document.getElementById('p-title').textContent = data.title || 'Unknown';
+  document.getElementById('p-artist').textContent = data.artist || '';
+  document.getElementById('player-bar').classList.add('show');
+  document.getElementById('st-notes').textContent = data.note_count > 0 ? data.note_count : '(AI mode)';
+  document.getElementById('st-lyrics').textContent = data.has_lyrics ? '✅ Có' : '❌ Không có';
+  document.getElementById('stats').classList.add('show');
+
+  // Warning banner (YouTube bot detection fallback)
+  const warnEl = document.getElementById('warning-banner');
+  if (data.warning) {
+    warnEl.textContent = data.warning;
+    warnEl.style.display = 'block';
+  } else {
+    warnEl.style.display = 'none';
+  }
+
+  // ABC Sheet — render với chord + lyrics
+  const abcEl = document.getElementById('abc-render');
+  abcVisualObj = null;
+  if (data.abc) {
+    abcEl.style.display = 'block';
+    // Bỏ V: voice, giữ w: lyrics
+    const cleanAbc = data.abc.split('\n').filter(l => !l.trim().startsWith('V:')).join('\n');
+    const renderOpts = { responsive: 'resize', add_classes: true,
+      wrap: { minSpacing: 1.8, maxSpacing: 2.7, preferredMeasuresPerLine: 4 } };
+    try {
+      if (typeof ABCJS === 'undefined') throw new Error('ABCJS not loaded');
+      const rendered = ABCJS.renderAbc('abc-render', cleanAbc, renderOpts);
+      if (rendered && rendered[0]) { abcVisualObj = rendered[0]; }
+      else throw new Error('empty render');
+    } catch(e) {
+      // Thử lại không có w: nếu Vietnamese lyrics gây crash
+      try {
+        const noW = cleanAbc.split('\n').filter(l => !l.trim().startsWith('w:')).join('\n');
+        const r2 = ABCJS.renderAbc('abc-render', noW, renderOpts);
+        if (r2 && r2[0]) abcVisualObj = r2[0];
+        else throw new Error('still empty');
+      } catch(e2) {
+        console.warn('abcjs failed:', e2.message);
+        abcEl.innerHTML = '<div style="padding:24px;text-align:center;color:#888">Sheet đang được cải thiện — xem tab <b>Jianpu</b></div>';
+      }
+    }
+  }
+
+  // Jianpu
+  document.getElementById('jianpu-render').innerHTML = mdToHtml(data.sheet || '');
+
+  // Mặc định mở Jianpu
+  switchMode('jianpu');
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function mdToHtml(md) {
+  return md
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/`(.+?)`/g,'<code>$1</code>')
+    .replace(/\n/g,'<br>');
+}
+
+// ── Audio playback ────────────────────────────────────────────────────────
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new AudioCtx();
+  return audioCtx;
+}
+
+// Parse ABC notation → list of {midi, dur}
+// ABC convention: C=C4(60), D=D4(62)...B=B4(71), c=C5(72)...b=B5(83)
+function parseAbcToNotes(abcStr) {
+  // semitone offset from C for each note letter
+  const semitone = {C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+  const notes = [];
+  const lines = abcStr.split('\n').filter(l => {
+    const t = l.trim();
+    return !/^[XTMLQKV]:/.test(t) && !t.startsWith('w:') && !t.startsWith('%');
+  });
+  const body = lines.join(' ')
+    .replace(/"[^"]*"/g, '')   // remove chord symbols
+    .replace(/\|/g, ' ')
+    .replace(/z\d*/g, ' ');    // remove rests
+
+  const re = /([_^=]?)([A-Ga-g])([,']*)(\d*\/?\d*)/g;
+  let m;
+  while ((m = re.exec(body)) !== null) {
+    const [, acc, n, oct, durStr] = m;
+    const upper = n.toUpperCase();
+    if (!(upper in semitone)) continue;
+
+    // Uppercase = octave 4, lowercase = octave 5
+    let midi = (n === n.toUpperCase() ? 60 : 72) + semitone[upper];
+    // Octave modifiers: , = down 12, ' = up 12
+    if (oct) {
+      midi -= 12 * (oct.match(/,/g)||[]).length;
+      midi += 12 * (oct.match(/'/g)||[]).length;
+    }
+    if (acc === '_') midi -= 1;
+    if (acc === '^') midi += 1;
+
+    // Duration: "2" → 2, "1/2" → 0.5, "" → 1
+    let dur = 1;
+    if (durStr) {
+      if (durStr.includes('/')) {
+        const [a, b] = durStr.split('/');
+        dur = (a ? parseFloat(a) : 1) / (b ? parseFloat(b) : 2);
+      } else {
+        dur = parseFloat(durStr) || 1;
+      }
+    }
+    notes.push({ midi: Math.max(36, Math.min(96, midi)), dur });
+  }
+  return notes;
+}
+
+function synthNote(midi, when, dur) {
+  const ctx = getAudioCtx();
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  osc.connect(gain); gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0, when);
+  gain.gain.linearRampToValueAtTime(0.28, when + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, when + Math.max(dur * 0.85, 0.1) + 0.15);
+  osc.start(when);
+  osc.stop(when + dur + 0.2);
+  activeOscillators.push(osc);
+}
+
+function stopActiveOscillators() {
+  activeOscillators.forEach(osc => { try { osc.stop(0); } catch(e) {} });
+  activeOscillators = [];
+}
+
+function playAbcNotes(abcStr) {
+  stopActiveOscillators();
+  const notes = parseAbcToNotes(abcStr).slice(0, 80); // max 80 nốt đầu
+  if (!notes.length) {
+    isPlaying = false;
+    document.getElementById('play-btn').textContent = '▶';
+    alert('Không parse được nốt nhạc. Thử tạo sheet lại.');
+    return;
+  }
+  const ctx = getAudioCtx();
+  // Đọc tempo từ Q: trong ABC, không thì dùng slider
+  const qMatch = abcStr.match(/^Q:\s*(?:\d+\/\d+\s*=\s*)?(\d+)/m);
+  const abcTempo = qMatch ? parseInt(qMatch[1]) : (parseInt(document.getElementById('tempo').value) || 80);
+  const beatDur = 60 / abcTempo / 2; // L:1/8 = nửa quarter note
+  let t = ctx.currentTime + 0.15;
+  let totalDur = 0;
+  notes.forEach(({midi, dur}) => {
+    const d = dur * beatDur;
+    synthNote(midi, t, d);
+    t += d;
+    totalDur += d;
+  });
+  // Auto-reset play button
+  setTimeout(() => {
+    if (isPlaying) {
+      isPlaying = false;
+      document.getElementById('play-btn').textContent = '▶';
+      activeOscillators = [];
+    }
+  }, totalDur * 1000 + 800);
+}
+
+async function togglePlay() {
+  const ctx = getAudioCtx();
+  if (ctx.state === 'suspended') await ctx.resume();
+
+  if (isPlaying) {
+    stopPlay();
+    document.getElementById('play-btn').textContent = '▶';
+    isPlaying = false;
+    return;
+  }
+
+  if (!result || !result.abc) {
+    alert('Chưa có sheet để phát. Hãy tạo sheet trước.');
+    return;
+  }
+
+  isPlaying = true;
+  const btn = document.getElementById('play-btn');
+
+  // Thử abcjs synth (tiếng piano thật) nếu có visualObj
+  if (abcVisualObj && typeof ABCJS !== 'undefined' && ABCJS.synth) {
+    btn.textContent = '⏳';
+    try {
+      const tempo = parseInt(document.getElementById('tempo').value) || 100;
+      const synth = new ABCJS.synth.CreateSynth();
+      await synth.init({
+        audioContext: ctx,
+        visualObj: abcVisualObj,
+        millisecondsPerMeasure: Math.round((60000 / tempo) * 4),
+        options: { soundFontUrl: SOUNDFONT_URL, program: 0 }
+      });
+      await synth.prime();
+      synth.start();
+      abcSynthObj = synth;
+      btn.textContent = '⏹';
+      return;
+    } catch(e) {
+      console.warn('abcjs synth failed, falling back to Web Audio:', e);
+    }
+  }
+
+  // Fallback: parse ABC và play với Web Audio
+  btn.textContent = '⏹';
+  playAbcNotes(result.abc);
+}
+
+function stopPlay() {
+  if (abcSynthObj) { try { abcSynthObj.stop(); } catch(e) {} abcSynthObj = null; }
+  stopActiveOscillators();
+}
+
+// Space bar shortcut
+document.addEventListener('keydown', e => {
+  if (e.code==='Space' && e.target.tagName!=='INPUT') { e.preventDefault(); togglePlay(); }
+});
+</script>
+</body>
+</html>

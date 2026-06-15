@@ -309,6 +309,22 @@ def download_spotify(spotify_url: str, output_dir: str) -> tuple[str, str, str]:
     return audio_path, title, artist
 
 
+# ─── Helper: trim audio trước khi xử lý ──────────────────────────────────────
+
+def trim_audio(audio_path: str, output_dir: str, duration: int = 60) -> str:
+    """Cắt audio còn N giây đầu để Demucs + Basic Pitch chạy nhanh hơn."""
+    trimmed = os.path.join(output_dir, "trimmed.mp3")
+    r = subprocess.run(
+        ["ffmpeg", "-y", "-i", audio_path, "-t", str(duration), "-q:a", "4", trimmed],
+        capture_output=True, timeout=30
+    )
+    if r.returncode == 0 and os.path.exists(trimmed):
+        logger.info(f"Trimmed audio to {duration}s: {trimmed}")
+        return trimmed
+    logger.warning("Audio trim failed — using original")
+    return audio_path
+
+
 # ─── Helper: Demucs vocal separation ─────────────────────────────────────────
 
 def separate_vocals(audio_path: str, output_dir: str) -> str:
@@ -359,15 +375,16 @@ def transcribe_audio(audio_path: str, max_seconds: int = 90) -> list[dict]:
         from basic_pitch import ICASSP_2022_MODEL_PATH
         import pretty_midi
 
-        # Step 1: Vocal separation
+        # Step 1: Trim audio + vocal separation
         tmpdir = os.path.dirname(audio_path)
+        audio_to_process = trim_audio(audio_path, tmpdir, duration=60)
         try:
-            vocal_path = separate_vocals(audio_path, tmpdir)
+            vocal_path = separate_vocals(audio_to_process, tmpdir)
             transcribe_path = vocal_path
             logger.info("Using Demucs vocal track for transcription")
         except Exception as e:
-            logger.warning(f"Demucs failed, falling back to original audio: {e}")
-            transcribe_path = audio_path
+            logger.warning(f"Demucs failed, falling back to trimmed audio: {e}")
+            transcribe_path = audio_to_process
 
         # Step 2: Basic Pitch on vocal (or original if Demucs failed)
         logger.info(f"Running Basic Pitch on: {transcribe_path}")
@@ -625,6 +642,55 @@ async def root():
 @app.get("/health")
 async def health():
     return {"status": "ok", "agent": "PianoKaraoke", "version": "2.0"}
+
+
+@app.get("/debug")
+async def debug():
+    """Debug endpoint — kiểm tra môi trường và dependencies"""
+    info = {"version": "2.0"}
+
+    # basic-pitch
+    try:
+        from basic_pitch import ICASSP_2022_MODEL_PATH
+        info["basic_pitch"] = f"✅ model={ICASSP_2022_MODEL_PATH}"
+    except Exception as e:
+        info["basic_pitch"] = f"❌ {e}"
+
+    # demucs
+    try:
+        import demucs
+        info["demucs_pkg"] = f"✅ {demucs.__version__}"
+    except Exception as e:
+        info["demucs_pkg"] = f"❌ {e}"
+
+    # demucs model loaded
+    try:
+        from demucs.pretrained import get_model
+        get_model('htdemucs')
+        info["demucs_model"] = "✅ htdemucs loaded"
+    except Exception as e:
+        info["demucs_model"] = f"❌ {e}"
+
+    # librosa
+    try:
+        import librosa
+        info["librosa"] = f"✅ {librosa.__version__}"
+    except Exception as e:
+        info["librosa"] = f"❌ {e}"
+
+    # ffmpeg
+    r = subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True)
+    info["ffmpeg"] = "✅" if r.returncode == 0 else f"❌ {r.stderr[:100]}"
+
+    # yt-dlp
+    r = subprocess.run(["yt-dlp", "--version"], capture_output=True, text=True)
+    info["yt_dlp"] = f"✅ {r.stdout.strip()}" if r.returncode == 0 else f"❌ {r.stderr[:100]}"
+
+    # env vars
+    info["api_key_set"] = "✅" if os.getenv("GREENNODE_API_KEY") else "❌ missing"
+    info["model"] = MODEL
+
+    return info
 
 
 @app.post("/transcribe")
